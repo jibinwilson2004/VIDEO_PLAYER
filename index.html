@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A premium modern video streaming player supporting HLS, MPEG-DASH, MP4, custom controls, adaptive quality, and resume features.">
+  <title>OmniPlayer - Premium Streaming Player</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Google Fonts: Outfits and Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- HLS.js for HLS streaming support -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <!-- Dash.js for DASH streaming support -->
+  <script src="https://cdn.jsdelivr.net/npm/dashjs@latest/dist/dash.all.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo">
+        <i data-lucide="play-circle" class="logo-icon"></i>
+        <h1>Omni<span>Player</span></h1>
+      </div>
+      <div class="badge">Adaptive Streaming Hub</div>
+    </header>
+
+    <!-- Main Grid Layout -->
+    <main class="main-content">
+      <!-- Left Panel: Input & Presets -->
+      <section class="control-panel panel-glass">
+        <div class="panel-section">
+          <h2><i data-lucide="link"></i> Load Stream Source</h2>
+          <div class="input-group">
+            <input type="text" id="stream-url" placeholder="Paste .m3u8, .mpd, or .mp4 URL..." aria-label="Video stream URL">
+            <div class="select-wrapper">
+              <select id="stream-type" aria-label="Stream Format">
+                <option value="auto">Auto-detect Type</option>
+                <option value="hls">HLS (.m3u8)</option>
+                <option value="dash">MPEG-DASH (.mpd)</option>
+                <option value="mp4">Progressive (MP4/WebM)</option>
+              </select>
+            </div>
+            <button id="load-btn" class="btn-primary">
+              <i data-lucide="arrow-right-circle"></i> Load Source
+            </button>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <h2><i data-lucide="play"></i> Quick Presets</h2>
+          <div class="preset-grid">
+            <button class="preset-btn active" data-url="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" data-type="hls">
+              <span class="preset-title">HLS (Mux Adaptive)</span>
+              <span class="preset-meta">Multi-bitrate HLS (.m3u8)</span>
+            </button>
+            <button class="preset-btn" data-url="https://dash.akamaized.net/envivio/EnvivioDash3/manifest.mpd" data-type="dash">
+              <span class="preset-title">DASH (Envivio Test)</span>
+              <span class="preset-meta">Multi-bitrate DASH (.mpd)</span>
+            </button>
+            <button class="preset-btn" data-url="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4" data-type="mp4">
+              <span class="preset-title">Big Buck Bunny</span>
+              <span class="preset-meta">Progressive MP4 (1080p)</span>
+            </button>
+            <button class="preset-btn" data-url="https://livesim.dashif.org/livesim/testpic_2s/Manifest.mpd" data-type="dash">
+              <span class="preset-title">DASH Live Simulation</span>
+              <span class="preset-meta">Live test stream (.mpd)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel-section info-card">
+          <h2><i data-lucide="info"></i> Stream Telemetry</h2>
+          <div class="telemetry-grid">
+            <div class="telemetry-item">
+              <span class="label">Format</span>
+              <span id="telemetry-format" class="value">-</span>
+            </div>
+            <div class="telemetry-item">
+              <span class="label">Resolution</span>
+              <span id="telemetry-resolution" class="value">-</span>
+            </div>
+            <div class="telemetry-item">
+              <span class="label">Connection</span>
+              <span id="telemetry-engine" class="value">-</span>
+            </div>
+            <div class="telemetry-item">
+              <span class="label">Status</span>
+              <span id="telemetry-status" class="value">Ready</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: The Video Player -->
+      <section class="player-container">
+        <div class="player-wrapper" id="player-wrapper">
+          <!-- The Actual Video Element -->
+          <video id="video-element" playsinline></video>
+
+          <!-- Buffering Spinner Overlay -->
+          <div class="overlay-spinner" id="buffering-spinner">
+            <div class="spinner"></div>
+            <span class="spinner-text">Buffering...</span>
+          </div>
+
+          <!-- Big Center Action Button -->
+          <button class="center-play-btn" id="center-play" aria-label="Play/Pause Large Control">
+            <i data-lucide="play" class="play-icon"></i>
+          </button>
+
+          <!-- Notification Toast Overlay -->
+          <div class="player-toast" id="player-toast">
+            <i data-lucide="volume-2" id="toast-icon"></i>
+            <span id="toast-text">100%</span>
+          </div>
+
+          <!-- Resume Playback Notification -->
+          <div class="resume-banner" id="resume-banner">
+            <div class="resume-content">
+              <i data-lucide="history" class="resume-icon"></i>
+              <span>Would you like to resume playback from <strong id="resume-time">0:00</strong>?</span>
+            </div>
+            <div class="resume-actions">
+              <button id="resume-accept" class="btn-sm btn-primary">Resume</button>
+              <button id="resume-decline" class="btn-sm btn-ghost">Dismiss</button>
+            </div>
+          </div>
+
+          <!-- Custom Controls Bar -->
+          <div class="custom-controls" id="custom-controls">
+            <!-- Timeline (Scrub bar) -->
+            <div class="timeline-container">
+              <div class="timeline-tooltip" id="timeline-tooltip">00:00</div>
+              <input type="range" id="timeline-slider" min="0" max="100" value="0" step="0.1" aria-label="Scrub bar">
+              <div class="timeline-progress" id="timeline-progress"></div>
+              <div class="timeline-buffered" id="timeline-buffered"></div>
+            </div>
+
+            <div class="controls-row">
+              <!-- Left side controls -->
+              <div class="controls-left">
+                <button class="control-btn" id="play-pause" title="Play (Space)" aria-label="Play / Pause">
+                  <i data-lucide="play"></i>
+                </button>
+                <button class="control-btn" id="skip-back" title="Rewind 10s" aria-label="Rewind 10 seconds">
+                  <i data-lucide="rotate-ccw"></i>
+                </button>
+                <button class="control-btn" id="skip-forward" title="Forward 10s" aria-label="Forward 10 seconds">
+                  <i data-lucide="rotate-cw"></i>
+                </button>
+
+                <!-- Volume Panel -->
+                <div class="volume-container">
+                  <button class="control-btn" id="mute-unmute" title="Mute (M)" aria-label="Mute / Unmute">
+                    <i data-lucide="volume-2"></i>
+                  </button>
+                  <div class="volume-slider-wrapper">
+                    <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="1" aria-label="Volume level">
+                  </div>
+                </div>
+
+                <div class="time-display">
+                  <span id="current-time">0:00</span>
+                  <span class="time-separator">/</span>
+                  <span id="total-duration">0:00</span>
+                  <span id="live-badge" class="live-badge hidden">LIVE</span>
+                </div>
+              </div>
+
+              <!-- Right side controls -->
+              <div class="controls-right">
+                <!-- Quality Selection Menu -->
+                <div class="custom-dropdown" id="quality-dropdown-wrapper">
+                  <button class="control-btn dropdown-trigger" id="quality-trigger" title="Select Quality" aria-label="Select Quality">
+                    <i data-lucide="sliders"></i>
+                    <span class="trigger-label" id="active-quality">Auto</span>
+                  </button>
+                  <div class="dropdown-menu" id="quality-menu">
+                    <!-- Populated dynamically via JS -->
+                  </div>
+                </div>
+
+                <!-- Speed Selection Menu -->
+                <div class="custom-dropdown" id="speed-dropdown-wrapper">
+                  <button class="control-btn dropdown-trigger" id="speed-trigger" title="Playback Speed" aria-label="Playback Speed">
+                    <i data-lucide="gauge"></i>
+                    <span class="trigger-label" id="active-speed">1x</span>
+                  </button>
+                  <div class="dropdown-menu" id="speed-menu">
+                    <button class="dropdown-item" data-speed="0.5">0.5x</button>
+                    <button class="dropdown-item" data-speed="0.75">0.75x</button>
+                    <button class="dropdown-item active" data-speed="1.0">Normal</button>
+                    <button class="dropdown-item" data-speed="1.25">1.25x</button>
+                    <button class="dropdown-item" data-speed="1.5">1.5x</button>
+                    <button class="dropdown-item" data-speed="2.0">2x</button>
+                  </div>
+                </div>
+
+                <!-- PiP, Chromecast / AirPlay & Fullscreen -->
+                <button class="control-btn" id="pip-toggle" title="Picture in Picture (P)" aria-label="Picture in Picture">
+                  <i data-lucide="picture-in-picture"></i>
+                </button>
+                <button class="control-btn" id="cast-toggle" title="Cast Video" aria-label="Cast Video">
+                  <i data-lucide="tv"></i>
+                </button>
+                <button class="control-btn" id="fullscreen-toggle" title="Fullscreen (F)" aria-label="Toggle Fullscreen">
+                  <i data-lucide="maximize"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Help Info Card (Keyboard Shortcuts) -->
+        <div class="shortcuts-card panel-glass">
+          <h3><i data-lucide="keyboard"></i> Keyboard Shortcuts</h3>
+          <div class="shortcuts-grid">
+            <div class="shortcut-item"><kbd>Space</kbd> <span>Play / Pause</span></div>
+            <div class="shortcut-item"><kbd>M</kbd> <span>Mute / Unmute</span></div>
+            <div class="shortcut-item"><kbd>F</kbd> <span>Fullscreen Toggle</span></div>
+            <div class="shortcut-item"><kbd>P</kbd> <span>Picture-in-Picture</span></div>
+            <div class="shortcut-item"><kbd>←</kbd> / <kbd>→</kbd> <span>Rewind / Seek 10s</span></div>
+            <div class="shortcut-item"><kbd>↑</kbd> / <kbd>↓</kbd> <span>Volume Up / Down</span></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
